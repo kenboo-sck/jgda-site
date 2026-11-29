@@ -10,6 +10,63 @@ export const metadata: Metadata = {
 // キャッシュの設定（1分ごとに更新）
 export const revalidate = 60;
 
+const YOUTUBE_HOSTS = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com']);
+const YOUTUBE_SHORT_HOST = 'youtu.be';
+const YOUTUBE_PATH_PREFIXES = ['/shorts/', '/live/', '/embed/'];
+
+/**
+ * YouTube動画のURLかどうかを判定する。
+ * ホスト名は new URL() で解析して完全一致で判定する（youtube.com.evil.example 等は不可）。
+ * 対象: /watch?v=... / youtu.be/... / /shorts/... / /live/... / /embed/...
+ */
+function isYouTubeVideoUrl(value: unknown): boolean {
+  if (typeof value !== 'string' || value.trim() === '') return false;
+
+  let url: URL;
+  try {
+    url = new URL(value.trim());
+  } catch {
+    return false;
+  }
+
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return false;
+
+  const host = url.hostname.toLowerCase();
+  const path = url.pathname;
+
+  if (host === YOUTUBE_SHORT_HOST) {
+    // youtu.be/<動画ID>
+    return path.length > 1;
+  }
+
+  if (!YOUTUBE_HOSTS.has(host)) return false;
+
+  if (path === '/watch' || path === '/watch/') {
+    return !!url.searchParams.get('v');
+  }
+
+  return YOUTUBE_PATH_PREFIXES.some(
+    (prefix) => path.startsWith(prefix) && path.length > prefix.length
+  );
+}
+
+/**
+ * microCMSの種別(type)が写真タイプかどうかを判定する。
+ * undefined / 空配列 / 文字列 / オブジェクト / 配列のいずれでも例外を起こさない。
+ */
+function isPhotoType(type: unknown): boolean {
+  const items = Array.isArray(type) ? type : [type];
+  return items.some((item: unknown) => {
+    if (item == null) return false;
+    if (typeof item === 'string') return item === '9pX1xNYa6K' || item === 'photo';
+    if (typeof item === 'object') {
+      const { id, value } = item as { id?: unknown; value?: unknown };
+      return id === '9pX1xNYa6K' || value === 'photo';
+    }
+    return false;
+  });
+}
+
 export default async function VideosListPage({ searchParams }: { searchParams: Promise<{ year?: string }> }) {
   const sp = await searchParams;
 
@@ -19,23 +76,11 @@ export default async function VideosListPage({ searchParams }: { searchParams: P
     queries: { limit: 100, orders: '-date' }
   }).catch(() => ({ contents: [] }));
 
-  // フィルタリングロジックの改善
-  const allVideos = res.contents.filter((v: any) => {
-    // YouTube URLがないものは動画ではない
-    if (!v.url) return false;
-
-    const t = v.type;
-    // 1. 種別が未設定の場合：URLがあれば動画とみなす（既に上でチェック済み）
-    if (!t) return true;
-
-    // 2. 種別が設定されている場合
-    const target = Array.isArray(t) ? t[0] : t;
-    const id = typeof target === 'string' ? target : target?.id;
-    const val = typeof target === 'string' ? target : target?.value;
-
-    // 明示的に photo (9pX1xNYa6K) でない限り、URLがあれば動画として扱う
-    return id !== '9pX1xNYa6K' && val !== 'photo';
-  });
+  // YouTube動画のURLを持ち、写真タイプでないものだけを動画として扱う
+  // （スポンサー企業のWebサイトURLなどは除外される）
+  const allVideos = res.contents.filter(
+    (v: any) => isYouTubeVideoUrl(v.url) && !isPhotoType(v.type)
+  );
 
   // 1. 年度を抽出して重複を排除
   const allYears = Array.from(new Set(allVideos.map((v: any) => {
