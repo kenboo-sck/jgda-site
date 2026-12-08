@@ -15,7 +15,7 @@ import ProTestReportBanner from '@/components/ProTestReportBanner';
 import liveBanner from '@/public/images/live-bn.jpg';
 import preBanner02 from '@/public/images/2026-pre-02.jpg';
 
-export const revalidate = 60;
+export const revalidate = 3600;
 
 export default async function Home() {
   const tourRes = await client.get({
