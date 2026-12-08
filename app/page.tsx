@@ -8,6 +8,7 @@ import Sponsors from '@/components/Sponsors';
 import LatestVideos from '@/components/LatestVideos';
 import InstagramFeed from '@/components/InstagramFeed';
 import { getCsvData } from '@/lib/csvParser';
+import { hasTournamentResult } from '@/lib/tournamentUtils';
 import TournamentEntryBanner from '@/components/TournamentEntryBanner';
 import PreChallengeBanners from '@/components/PreChallengeBanners';
 import ProTestReportBanner from '@/components/ProTestReportBanner';
@@ -24,6 +25,8 @@ export default async function Home() {
   }).catch(() => ({ contents: [] }));
 
   const tournament = tourRes?.contents?.find((t: any) => {
+    if (!hasTournamentResult(t)) return false;
+
     const status = t.status || t.tournament_status;
     if (!status) return !!t.csv_name;
 

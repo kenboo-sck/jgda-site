@@ -1,6 +1,7 @@
 import { Metadata } from 'next';
 import { client } from '@/lib/client';
 import Link from 'next/link';
+import { getTournamentReportUrl, hasTournamentResult, parseTournamentDateParts } from '@/lib/tournamentUtils';
 
 export const metadata: Metadata = {
   title: '大会エントリー・年間スケジュール',
@@ -57,15 +58,24 @@ export default async function EntryListPage() {
     .sort((a: any, b: any) => parseJapaneseDate(a.date).getTime() - parseJapaneseDate(b.date).getTime());
 
   const getStatusLabel = (t: any) => {
-    if (hasStatus(t, 'results')) return { label: 'RESULT', class: 'text-slate-400 border-slate-200' };
+    if (hasStatus(t, 'results')) {
+      if (hasTournamentResult(t)) {
+        return { label: 'RESULT', class: 'text-slate-400 border-slate-200', href: `/results/${t.tournament_id}` };
+      }
+      const reportUrl = getTournamentReportUrl(t);
+      if (reportUrl) {
+        return { label: 'REPORT', class: 'text-red-600 border-red-600', href: reportUrl };
+      }
+      return { label: 'FINISHED', class: 'text-slate-400 border-slate-200', href: null };
+    }
     // status が entry の場合は補助フィールド entryState（"open" | "closed"）で受付中／受付終了を判定
     // 未設定の場合は従来どおり受付中として扱う
     if (hasStatus(t, 'entry')) {
-      if (getEntryState(t) === 'closed') return { label: 'ENTRY CLOSED', class: 'text-slate-500 border-slate-400' };
-      return { label: 'ENTRY OPEN', class: 'text-red-600 border-red-600' };
+      if (getEntryState(t) === 'closed') return { label: 'ENTRY CLOSED', class: 'text-slate-500 border-slate-400', href: `/entry/${t.id}` };
+      return { label: 'ENTRY OPEN', class: 'text-red-600 border-red-600', href: `/entry/${t.id}` };
     }
-    if (t.entry_active) return { label: 'ENTRY OPEN', class: 'text-red-600 border-red-600' };
-    return { label: 'UPCOMING', class: 'text-[#001f3f] border-[#001f3f]' };
+    if (t.entry_active) return { label: 'ENTRY OPEN', class: 'text-red-600 border-red-600', href: `/entry/${t.id}` };
+    return { label: 'UPCOMING', class: 'text-[#001f3f] border-[#001f3f]', href: null };
   };
 
   return (
@@ -149,14 +159,15 @@ export default async function EntryListPage() {
           <div className="space-y-4">
             {scheduleTournaments.map((t: any) => {
               const status = getStatusLabel(t);
-              const isLinkDisabled = status.label === 'UPCOMING';
+              const isLinkDisabled = !status.href;
+              const dateParts = parseTournamentDateParts(t.date);
 
               const content = (
                 <>
                   {/* 日付 */}
                   <div className="w-32 shrink-0">
-                    <p className="text-lg font-black italic text-[#001f3f] leading-none">{t.date?.split('.')[1]}.{t.date?.split('.')[2]}</p>
-                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">{t.date?.split('.')[0]}</p>
+                    <p className="text-lg font-black italic text-[#001f3f] leading-none">{dateParts.monthDay}</p>
+                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">{dateParts.year}</p>
                   </div>
 
                   {/* タイトルと会場 */}
@@ -177,7 +188,7 @@ export default async function EntryListPage() {
                 </>
               );
 
-              if (isLinkDisabled) {
+              if (isLinkDisabled || !status.href) {
                 return (
                   <div key={t.id} className="flex flex-col md:flex-row md:items-center gap-4 md:gap-8 p-4 md:p-6 bg-white border border-slate-100 cursor-default">
                     {content}
@@ -185,10 +196,8 @@ export default async function EntryListPage() {
                 );
               }
 
-              const linkHref = status.label === 'RESULT' ? `/results/${t.tournament_id}` : `/entry/${t.id}`;
-
               return (
-                <Link href={linkHref} key={t.id} className="group flex flex-col md:flex-row md:items-center gap-4 md:gap-8 p-4 md:p-6 bg-white border border-slate-100 hover:border-[#001f3f] transition-all hover:shadow-md relative overflow-hidden">
+                <Link href={status.href} key={t.id} className="group flex flex-col md:flex-row md:items-center gap-4 md:gap-8 p-4 md:p-6 bg-white border border-slate-100 hover:border-[#001f3f] transition-all hover:shadow-md relative overflow-hidden">
                   {content}
                 </Link>
               );

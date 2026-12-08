@@ -1,6 +1,7 @@
 import { Metadata } from 'next';
 import { client } from '@/lib/client';
 import Link from 'next/link';
+import { hasTournamentResult } from '@/lib/tournamentUtils';
 
 export const metadata: Metadata = {
   title: '大会結果・リーダーボード',
@@ -34,9 +35,9 @@ export default async function ResultsListPage({ searchParams }: any) {
 
   const allData = await fetchAllTournaments();
 
-  // プログラム側でステータスを判定（APIフィルタの不一致を防ぐ）
+  // プログラム側でステータスと結果データの有無を判定（APIフィルタの不一致や合宿など結果なしイベントのリンク切れを防ぐ）
   const allTournaments = allData.filter((t: any) => {
-    if (!t.status) return false;
+    if (!t.status || !hasTournamentResult(t)) return false;
 
     // セレクト項目の「ID」または「値」の両方をチェックして判定を確実に
     const checkMatch = (s: any) => {

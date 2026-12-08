@@ -2,6 +2,7 @@ import { Metadata } from 'next';
 import { client } from '@/lib/client';
 import Link from 'next/link';
 import { AboutHeroImage } from './AboutHeroImage';
+import { getTournamentReportUrl, hasTournamentResult, parseTournamentDateParts } from '@/lib/tournamentUtils';
 
 export const metadata: Metadata = {
   title: 'JGDAとは・協会概要',
@@ -48,7 +49,7 @@ export default async function AboutPage() {
 
   // 年度別にグルーピング
   const groupedTournaments = pastTournaments.reduce((acc: { [key: string]: any[] }, t: any) => {
-    const year = t.date?.split('.')[0] || 'OTHER';
+    const year = parseTournamentDateParts(t.date).year;
     if (!acc[year]) acc[year] = [];
     acc[year].push(t);
     return acc;
@@ -199,48 +200,76 @@ export default async function AboutPage() {
 
                   {/* 大会リスト */}
                   <div className="grid grid-cols-1 gap-4">
-                    {groupedTournaments[year].map((t: any) => (
-                      <Link
-                        href={`/results/${t.tournament_id}`}
-                        key={t.id}
-                        className="group flex flex-col p-5 bg-slate-50/50 border border-slate-100 hover:border-red-600/30 hover:bg-white hover:shadow-md transition-all rounded-sm overflow-hidden relative"
-                      >
-                        {/* 左側のアクセントライン */}
-                        <div className="absolute left-0 top-0 bottom-0 w-1 bg-slate-200 group-hover:bg-red-600 transition-colors"></div>
+                    {groupedTournaments[year].map((t: any) => {
+                      const hasResult = hasTournamentResult(t);
+                      const reportUrl = !hasResult ? getTournamentReportUrl(t) : null;
+                      const linkHref = hasResult ? `/results/${t.tournament_id}` : reportUrl;
 
-                        <div className="flex items-start gap-4">
-                          <span className="text-xs md:text-sm font-black italic text-slate-400 group-hover:text-red-600 shrink-0 transition-colors">
-                            {t.date?.split('.')[1] || '--'}
-                          </span>
-                          <div className="w-[1px] h-4 bg-slate-200 shrink-0 mt-1"></div>
-                          <span className="text-xs md:text-sm font-bold text-[#001f3f] flex-1">
-                            {t.title}
-                          </span>
-                          <span className="text-[9px] text-slate-300 font-medium uppercase tracking-tighter hidden sm:block shrink-0">
-                            {t.venue}
-                          </span>
-                        </div>
+                      const cardInner = (
+                        <>
+                          {/* 左側のアクセントライン */}
+                          <div className="absolute left-0 top-0 bottom-0 w-1 bg-slate-200 group-hover:bg-red-600 transition-colors"></div>
 
-                        {/* スポンサーロゴ */}
-                        {t.sponsors && t.sponsors.length > 0 && (
-                          <div className="mt-4 ml-10">
-                            <p className="text-[8px] md:text-[9px] font-black text-slate-300 uppercase tracking-widest mb-2 italic">Tournament Sponsors / 大会スポンサー</p>
-                            <div className="flex flex-wrap gap-x-8 gap-y-4">
-                              {t.sponsors.map((s: any, idx: number) => (
-                                s.logo?.url && (
-                                  <img
-                                    key={idx}
-                                    src={s.logo.url}
-                                    alt=""
-                                    className="h-6 md:h-10 w-auto object-contain transition-all"
-                                  />
-                                )
-                              ))}
-                            </div>
+                          <div className="flex items-start gap-4">
+                            <span className="text-xs md:text-sm font-black italic text-slate-400 group-hover:text-red-600 shrink-0 transition-colors">
+                              {parseTournamentDateParts(t.date).month}
+                            </span>
+                            <div className="w-[1px] h-4 bg-slate-200 shrink-0 mt-1"></div>
+                            <span className="text-xs md:text-sm font-bold text-[#001f3f] flex-1">
+                              {t.title}
+                            </span>
+                            {reportUrl && (
+                              <span className="text-[9px] font-black italic uppercase tracking-widest text-red-600 border border-red-600 px-2 py-0.5 rounded-full shrink-0">
+                                Report
+                              </span>
+                            )}
+                            <span className="text-[9px] text-slate-300 font-medium uppercase tracking-tighter hidden sm:block shrink-0">
+                              {t.venue}
+                            </span>
                           </div>
-                        )}
-                      </Link>
-                    ))}
+
+                          {/* スポンサーロゴ */}
+                          {t.sponsors && t.sponsors.length > 0 && (
+                            <div className="mt-4 ml-10">
+                              <p className="text-[8px] md:text-[9px] font-black text-slate-300 uppercase tracking-widest mb-2 italic">Tournament Sponsors / 大会スポンサー</p>
+                              <div className="flex flex-wrap gap-x-8 gap-y-4">
+                                {t.sponsors.map((s: any, idx: number) => (
+                                  s.logo?.url && (
+                                    <img
+                                      key={idx}
+                                      src={s.logo.url}
+                                      alt=""
+                                      className="h-6 md:h-10 w-auto object-contain transition-all"
+                                    />
+                                  )
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </>
+                      );
+
+                      if (!linkHref) {
+                        return (
+                          <div
+                            key={t.id}
+                            className="flex flex-col p-5 bg-slate-50/50 border border-slate-100 rounded-sm overflow-hidden relative"
+                          >
+                            {cardInner}
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <Link
+                          href={linkHref}
+                          key={t.id}
+                          className="group flex flex-col p-5 bg-slate-50/50 border border-slate-100 hover:border-red-600/30 hover:bg-white hover:shadow-md transition-all rounded-sm overflow-hidden relative"
+                        >
+                          {cardInner}
+                        </Link>
+                      );
+                    })}
                   </div>
                 </div>
               ))
