@@ -10,6 +10,7 @@ import InstagramFeed from '@/components/InstagramFeed';
 import { getCsvData } from '@/lib/csvParser';
 import TournamentEntryBanner from '@/components/TournamentEntryBanner';
 import PreChallengeBanners from '@/components/PreChallengeBanners';
+import ProTestReportBanner from '@/components/ProTestReportBanner';
 
 import liveBanner from '@/public/images/live-bn.jpg';
 import preBanner02 from '@/public/images/2026-pre-02.jpg';
@@ -167,6 +168,9 @@ export default async function Home() {
   return (
     <main className="bg-white min-h-screen font-sans text-[#333] pb-32">
       <TopSlider data={sliderRes.contents} />
+
+      {/* 強化合宿・2026プロテスト合格＆QTレポート案内バナー */}
+      <ProTestReportBanner />
 
       {/* ライブ配信・動画配信バナーエリア（一時非表示。再利用時はコメント解除）
       <section className="bg-white pt-8 pb-6">
