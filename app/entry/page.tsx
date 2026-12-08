@@ -20,20 +20,7 @@ export default async function EntryListPage() {
   const allTournaments = res.contents;
 
   const parseJapaneseDate = (dateStr: string) => {
-    if (!dateStr) return new Date(0);
-    const jpMatch = dateStr.match(/(\d{4})年(\d{1,2})月(\d{1,2})日/);
-    if (jpMatch) {
-      return new Date(parseInt(jpMatch[1]), parseInt(jpMatch[2]) - 1, parseInt(jpMatch[3]));
-    }
-    const dotMatch = dateStr.match(/(\d{4})\.(\d{1,2})\.(\d{1,2})/);
-    if (dotMatch) {
-      return new Date(parseInt(dotMatch[1]), parseInt(dotMatch[2]) - 1, parseInt(dotMatch[3]));
-    }
-    const yearMatch = dateStr.match(/(\d{4})/);
-    if (yearMatch) {
-      return new Date(parseInt(yearMatch[1]), 11, 31);
-    }
-    return new Date(0);
+    return new Date(parseTournamentDateParts(dateStr).timestamp);
   };
 
   // ステータス判定ヘルパー（セレクト項目の「ID」と「値」の両方をチェック）
@@ -189,7 +176,7 @@ export default async function EntryListPage() {
                   </h3>
                   <div className="h-[1px] flex-1 bg-slate-200"></div>
                   <span className="text-[10px] font-black text-slate-400 italic uppercase tracking-widest">
-                    {scheduleByYear[year].length} Events
+                    {scheduleByYear[year].length} {scheduleByYear[year].length === 1 ? 'Event' : 'Events'}
                   </span>
                 </div>
 

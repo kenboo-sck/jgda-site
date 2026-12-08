@@ -37,28 +37,67 @@ export function getTournamentReportUrl(t: any): string | null {
 }
 
 /**
- * 開催日文字列（「2026.10.19」や「2026年10月19日（月）〜22日（木）」など）から年・月・日を安全に抽出する。
+ * 開催日文字列（「2026.10.19」「2027/04/16」「2027-04-16」「2026年10月19日（月）〜22日（木）」など）から
+ * 年・月・日・ソート用タイムスタンプを安全に抽出する。
  */
-export function parseTournamentDateParts(dateStr?: string): { year: string; monthDay: string; month: string } {
-  if (!dateStr) return { year: 'OTHER', monthDay: '--', month: '--' };
+export function parseTournamentDateParts(dateStr?: string): {
+  year: string;
+  monthDay: string;
+  month: string;
+  timestamp: number;
+} {
+  if (!dateStr) return { year: 'OTHER', monthDay: '--', month: '--', timestamp: 0 };
 
-  const dotParts = dateStr.split('.');
-  if (dotParts.length >= 3) {
+  // 全角数字・記号を半角に正規化
+  const normalized = dateStr.normalize('NFKC').trim();
+
+  // パターン1: YYYY.MM.DD / YYYY/MM/DD / YYYY-MM-DD
+  const sepMatch = normalized.match(/(\d{4})\s*[.\/-]\s*(\d{1,2})\s*[.\/-]\s*(\d{1,2})/);
+  if (sepMatch) {
+    const year = sepMatch[1];
+    const month = sepMatch[2].padStart(2, '0');
+    const day = sepMatch[3].padStart(2, '0');
     return {
-      year: dotParts[0],
-      month: dotParts[1],
-      monthDay: `${dotParts[1]}.${dotParts[2]}`,
+      year,
+      month,
+      monthDay: `${month}.${day}`,
+      timestamp: new Date(Number(year), Number(month) - 1, Number(day)).getTime(),
     };
   }
 
-  const jpMatch = dateStr.match(/(\d{4})年(\d{1,2})月(\d{1,2})日/);
+  // パターン2: YYYY年MM月DD日
+  const jpMatch = normalized.match(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/);
   if (jpMatch) {
     const year = jpMatch[1];
     const month = jpMatch[2].padStart(2, '0');
     const day = jpMatch[3].padStart(2, '0');
-    return { year, month, monthDay: `${month}.${day}` };
+    return {
+      year,
+      month,
+      monthDay: `${month}.${day}`,
+      timestamp: new Date(Number(year), Number(month) - 1, Number(day)).getTime(),
+    };
   }
 
-  const yearOnly = dateStr.match(/(\d{4})/)?.[1] || 'OTHER';
-  return { year: yearOnly, month: '--', monthDay: '--' };
+  // パターン3: YYYY年MM月 / YYYY.MM / YYYY/MM / YYYY-MM（日が未定の場合）
+  const ymMatch = normalized.match(/(\d{4})\s*(?:年|[.\/-])\s*(\d{1,2})/);
+  if (ymMatch) {
+    const year = ymMatch[1];
+    const month = ymMatch[2].padStart(2, '0');
+    return {
+      year,
+      month,
+      monthDay: `${month}.--`,
+      timestamp: new Date(Number(year), Number(month) - 1, 28).getTime(),
+    };
+  }
+
+  // パターン4: 年のみ
+  const yearOnly = normalized.match(/(\d{4})/)?.[1] || 'OTHER';
+  return {
+    year: yearOnly,
+    month: '--',
+    monthDay: 'TBD',
+    timestamp: yearOnly !== 'OTHER' ? new Date(Number(yearOnly), 11, 31).getTime() : 0,
+  };
 }
