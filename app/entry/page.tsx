@@ -20,9 +20,20 @@ export default async function EntryListPage() {
   const allTournaments = res.contents;
 
   const parseJapaneseDate = (dateStr: string) => {
-    const match = dateStr?.match(/(\d{4})年(\d{1,2})月(\d{1,2})日/);
-    if (!match) return new Date(0);
-    return new Date(parseInt(match[1]), parseInt(match[2]) - 1, parseInt(match[3]));
+    if (!dateStr) return new Date(0);
+    const jpMatch = dateStr.match(/(\d{4})年(\d{1,2})月(\d{1,2})日/);
+    if (jpMatch) {
+      return new Date(parseInt(jpMatch[1]), parseInt(jpMatch[2]) - 1, parseInt(jpMatch[3]));
+    }
+    const dotMatch = dateStr.match(/(\d{4})\.(\d{1,2})\.(\d{1,2})/);
+    if (dotMatch) {
+      return new Date(parseInt(dotMatch[1]), parseInt(dotMatch[2]) - 1, parseInt(dotMatch[3]));
+    }
+    const yearMatch = dateStr.match(/(\d{4})/);
+    if (yearMatch) {
+      return new Date(parseInt(yearMatch[1]), 11, 31);
+    }
+    return new Date(0);
   };
 
   // ステータス判定ヘルパー（セレクト項目の「ID」と「値」の両方をチェック）
@@ -50,12 +61,25 @@ export default async function EntryListPage() {
     })
     .sort((a: any, b: any) => parseJapaneseDate(a.date).getTime() - parseJapaneseDate(b.date).getTime());
 
-  // 2. スケジュール用（今年度の大会を抽出。終了したものも含めてスケジュールに掲載する）
-  const currentYear = new Date().getFullYear().toString();
+  // 2. スケジュール用（今年度および来年度以降の大会を抽出。終了したものも含めて年度別にスケジュール掲載する）
+  const currentYearNum = new Date().getFullYear();
 
   const scheduleTournaments = allTournaments
-    .filter((t: any) => t.date?.includes(currentYear))
+    .filter((t: any) => {
+      const yearNum = parseInt(parseTournamentDateParts(t.date).year, 10);
+      return !isNaN(yearNum) && yearNum >= currentYearNum;
+    })
     .sort((a: any, b: any) => parseJapaneseDate(a.date).getTime() - parseJapaneseDate(b.date).getTime());
+
+  // 年度別にグルーピング（新しい年度を上に表示、各年度内は開催日の早い順）
+  const scheduleByYear = scheduleTournaments.reduce((acc: Record<string, any[]>, t: any) => {
+    const year = parseTournamentDateParts(t.date).year;
+    if (!acc[year]) acc[year] = [];
+    acc[year].push(t);
+    return acc;
+  }, {});
+
+  const scheduleYears = Object.keys(scheduleByYear).sort((a, b) => Number(b) - Number(a));
 
   const getStatusLabel = (t: any) => {
     if (hasStatus(t, 'results')) {
@@ -156,52 +180,68 @@ export default async function EntryListPage() {
             </div>
           </div>
 
-          <div className="space-y-4">
-            {scheduleTournaments.map((t: any) => {
-              const status = getStatusLabel(t);
-              const isLinkDisabled = !status.href;
-              const dateParts = parseTournamentDateParts(t.date);
+          <div className="space-y-12">
+            {scheduleYears.map((year) => (
+              <div key={year}>
+                <div className="flex items-center gap-4 mb-5">
+                  <h3 className="text-xl md:text-2xl font-black italic tracking-tight text-[#001f3f] uppercase">
+                    {year} <span className="text-red-600">Season</span>
+                  </h3>
+                  <div className="h-[1px] flex-1 bg-slate-200"></div>
+                  <span className="text-[10px] font-black text-slate-400 italic uppercase tracking-widest">
+                    {scheduleByYear[year].length} Events
+                  </span>
+                </div>
 
-              const content = (
-                <>
-                  {/* 日付 */}
-                  <div className="w-32 shrink-0">
-                    <p className="text-lg font-black italic text-[#001f3f] leading-none">{dateParts.monthDay}</p>
-                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">{dateParts.year}</p>
-                  </div>
+                <div className="space-y-4">
+                  {scheduleByYear[year].map((t: any) => {
+                    const status = getStatusLabel(t);
+                    const isLinkDisabled = !status.href;
+                    const dateParts = parseTournamentDateParts(t.date);
 
-                  {/* タイトルと会場 */}
-                  <div className="flex-1">
-                    <h3 className={`text-base md:text-lg font-black italic tracking-tight transition-colors text-[#001f3f] ${isLinkDisabled ? '' : 'group-hover:text-red-600'}`}>
-                      {t.title}
-                    </h3>
-                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mt-1 flex items-center gap-1">
-                      <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
-                      {t.venue}
-                    </p>
-                  </div>
+                    const content = (
+                      <>
+                        {/* 日付 */}
+                        <div className="w-32 shrink-0">
+                          <p className="text-lg font-black italic text-[#001f3f] leading-none">{dateParts.monthDay}</p>
+                          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">{dateParts.year}</p>
+                        </div>
 
-                  {/* ステータスバッジ */}
-                  <div className={`inline-flex items-center justify-center px-4 py-1 border-2 text-[9px] font-black italic tracking-[0.2em] rounded-full shrink-0 ${status.class}`}>
-                    {status.label}
-                  </div>
-                </>
-              );
+                        {/* タイトルと会場 */}
+                        <div className="flex-1">
+                          <h4 className={`text-base md:text-lg font-black italic tracking-tight transition-colors text-[#001f3f] ${isLinkDisabled ? '' : 'group-hover:text-red-600'}`}>
+                            {t.title}
+                          </h4>
+                          <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mt-1 flex items-center gap-1">
+                            <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                            {t.venue}
+                          </p>
+                        </div>
 
-              if (isLinkDisabled || !status.href) {
-                return (
-                  <div key={t.id} className="flex flex-col md:flex-row md:items-center gap-4 md:gap-8 p-4 md:p-6 bg-white border border-slate-100 cursor-default">
-                    {content}
-                  </div>
-                );
-              }
+                        {/* ステータスバッジ */}
+                        <div className={`inline-flex items-center justify-center px-4 py-1 border-2 text-[9px] font-black italic tracking-[0.2em] rounded-full shrink-0 ${status.class}`}>
+                          {status.label}
+                        </div>
+                      </>
+                    );
 
-              return (
-                <Link href={status.href} key={t.id} className="group flex flex-col md:flex-row md:items-center gap-4 md:gap-8 p-4 md:p-6 bg-white border border-slate-100 hover:border-[#001f3f] transition-all hover:shadow-md relative overflow-hidden">
-                  {content}
-                </Link>
-              );
-            })}
+                    if (isLinkDisabled || !status.href) {
+                      return (
+                        <div key={t.id} className="flex flex-col md:flex-row md:items-center gap-4 md:gap-8 p-4 md:p-6 bg-white border border-slate-100 cursor-default">
+                          {content}
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <Link href={status.href} key={t.id} className="group flex flex-col md:flex-row md:items-center gap-4 md:gap-8 p-4 md:p-6 bg-white border border-slate-100 hover:border-[#001f3f] transition-all hover:shadow-md relative overflow-hidden">
+                        {content}
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
 
