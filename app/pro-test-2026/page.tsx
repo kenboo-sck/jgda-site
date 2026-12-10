@@ -435,7 +435,7 @@ export default async function ProTest2026ReportPage() {
 
           {/* 御礼 */}
           <div className="bg-slate-50 border border-slate-200 rounded-sm p-6 text-sm md:text-base text-slate-700 leading-loose font-medium">
-            本合宿の開催にあたり、ご協賛を賜りました<strong className="text-[#001f3f]">GOLFreeWiFi（株式会社Knomak）</strong>様、ならびに会場をご提供いただきました<strong className="text-[#001f3f]">静ヒルズカントリークラブ</strong>様に、心より御礼申し上げます。
+            本合宿の開催にあたり、ご協賛を賜りました<strong className="text-[#001f3f]">GOLFreeWiFi（株式会社Knomak）</strong>様、<strong className="text-[#001f3f]">ご協賛各社</strong>様、ならびに会場をご提供いただきました<strong className="text-[#001f3f]">静ヒルズカントリークラブ</strong>様に、心より御礼申し上げます。
           </div>
         </section>
 
